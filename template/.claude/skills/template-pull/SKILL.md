@@ -17,6 +17,7 @@ Run it end to end without stopping to ask, and finish in one of the end states a
 yarn template status                       # this app's release, the latest, the ones in between
 git fetch origin
 git worktree add ../<app>-template-vX.Y.Z -b chore/template-vX.Y.Z origin/main
+cp .env ../<app>-template-vX.Y.Z/   # gitignored, so the worktree has none; the tests need its database URLs
 cd ../<app>-template-vX.Y.Z && yarn install
 ```
 
