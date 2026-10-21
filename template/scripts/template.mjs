@@ -92,7 +92,10 @@ switch (command) {
   case "status": {
     const a = answers();
     const all = releases(a._src_path);
-    const newer = all.slice(all.indexOf(a._commit) + 1);
+    // _commit is a release tag, or `vX.Y.Z-N-g<sha>` for an app generated
+    // from a commit past vX.Y.Z.
+    const base = /^v\d+\.\d+\.\d+/.exec(a._commit)?.[0];
+    const newer = all.slice(all.indexOf(base) + 1);
     console.log(`source:  ${a._src_path}`);
     console.log(`this app: ${a._commit}`);
     console.log(`latest:   ${all.at(-1)}`);
@@ -166,7 +169,13 @@ switch (command) {
       });
       if (r.status !== 0) {
         differs++;
-        process.stdout.write(r.stdout.replaceAll(rendered + "/", "template/").replaceAll(app + "/", "app/"));
+        process.stdout.write(
+          r.stdout
+            .replaceAll(`a${rendered}/`, "template/")
+            .replaceAll(`b${app}/`, "app/")
+            .replaceAll(`${rendered}/`, "template/")
+            .replaceAll(`${app}/`, "app/"),
+        );
       }
     }
     console.log(`\n${differs} of ${files.length} file(s) differ.`);
