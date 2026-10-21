@@ -33,7 +33,11 @@ function fail(message) {
   process.exit(1);
 }
 function sh(cmd, a, opts = {}) {
-  return execFileSync(cmd, a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...opts }).trim();
+  return execFileSync(cmd, a, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    ...opts,
+  }).trim();
 }
 function run(cmd, a, opts = {}) {
   const r = spawnSync(cmd, a, { stdio: "inherit", ...opts });
@@ -58,7 +62,12 @@ function answers() {
 
 /** The template's releases (vX.Y.Z tags), oldest first. */
 function releases(source) {
-  const tags = sh("git", ["ls-remote", "--tags", "--refs", source.replace(/^gh:/, "https://github.com/")])
+  const tags = sh("git", [
+    "ls-remote",
+    "--tags",
+    "--refs",
+    source.replace(/^gh:/, "https://github.com/"),
+  ])
     .split("\n")
     .map((l) => l.split("refs/tags/")[1])
     .filter((t) => /^v\d+\.\d+\.\d+$/.test(t ?? ""));
@@ -73,13 +82,27 @@ function releases(source) {
 function conflicted() {
   const r = spawnSync(
     "git",
-    ["grep", "-l", "-E", "^(<<<<<<< before updating|>>>>>>> after updating)", "--", ".", ":!.yarn", ":!node_modules"],
+    [
+      "grep",
+      "-l",
+      "-E",
+      "^(<<<<<<< before updating|>>>>>>> after updating)",
+      "--",
+      ".",
+      ":!.yarn",
+      ":!node_modules",
+    ],
     { cwd: app, encoding: "utf8" },
   );
   // Untracked files copier added can carry markers too.
   const untracked = sh("git", ["ls-files", "--others", "--exclude-standard"], { cwd: app })
     .split("\n")
-    .filter((f) => f && existsSync(join(app, f)) && /^<{7} before updating$/m.test(readFileSync(join(app, f), "utf8")));
+    .filter(
+      (f) =>
+        f &&
+        existsSync(join(app, f)) &&
+        /^<{7} before updating$/m.test(readFileSync(join(app, f), "utf8")),
+    );
   return [...new Set([...r.stdout.split("\n").filter(Boolean), ...untracked])];
 }
 function rejects() {
@@ -107,14 +130,27 @@ switch (command) {
       fail("Commit or stash first (untracked files count): copier update needs a clean tree.");
     const before = answers()._commit;
     const ref = flag("--vcs-ref");
-    run("uvx", ["copier", "update", "--trust", "--defaults", "--skip-tasks", ...(ref ? ["--vcs-ref", ref] : [])], { cwd: app });
+    run(
+      "uvx",
+      [
+        "copier",
+        "update",
+        "--trust",
+        "--defaults",
+        "--skip-tasks",
+        ...(ref ? ["--vcs-ref", ref] : []),
+      ],
+      { cwd: app },
+    );
     const after = answers()._commit;
     console.log(`\ntemplate: ${before} → ${after}`);
     const c = conflicted();
     const r = rejects();
     console.log(c.length ? `\nconflict markers:\n  ${c.join("\n  ")}` : "\nconflict markers: none");
     console.log(r.length ? `\n.rej hunks:\n  ${r.join("\n  ")}` : "\n.rej hunks: none");
-    console.log(`\nchanged (review every one, conflicted or not):\n${sh("git", ["status", "--short"], { cwd: app })}`);
+    console.log(
+      `\nchanged (review every one, conflicted or not):\n${sh("git", ["status", "--short"], { cwd: app })}`,
+    );
     break;
   }
   case "check": {
@@ -146,7 +182,18 @@ switch (command) {
       .flatMap(([k, v]) => ["--data", `${k}=${v}`]);
     run(
       "uvx",
-      ["copier", "copy", "--trust", "--defaults", "--skip-tasks", "--quiet", ...(ref ? ["--vcs-ref", ref] : []), ...data, source, out],
+      [
+        "copier",
+        "copy",
+        "--trust",
+        "--defaults",
+        "--skip-tasks",
+        "--quiet",
+        ...(ref ? ["--vcs-ref", ref] : []),
+        ...data,
+        source,
+        out,
+      ],
       { stdio: ["ignore", "ignore", "inherit"] },
     );
     console.log(out);
@@ -188,7 +235,10 @@ switch (command) {
     // folder, else TEMPLATE_DIR, else ~/Projects/<repo>; failing all, a clone.
     let repo = existsSync(a._src_path) ? a._src_path : process.env.TEMPLATE_DIR;
     if (!repo) {
-      const name = a._src_path.replace(/\.git$/, "").split("/").at(-1);
+      const name = a._src_path
+        .replace(/\.git$/, "")
+        .split("/")
+        .at(-1);
       const guess = join(homedir(), "Projects", name);
       repo = existsSync(join(guess, ".git")) ? guess : undefined;
     }
@@ -197,7 +247,10 @@ switch (command) {
       run("git", ["clone", "-q", a._src_path.replace(/^gh:/, "https://github.com/"), repo]);
     }
     spawnSync("git", ["-C", repo, "fetch", "-q", "origin"], { stdio: "inherit" });
-    const base = spawnSync("git", ["-C", repo, "rev-parse", "--verify", "-q", "origin/main"]).status === 0 ? "origin/main" : "main";
+    const base =
+      spawnSync("git", ["-C", repo, "rev-parse", "--verify", "-q", "origin/main"]).status === 0
+        ? "origin/main"
+        : "main";
     const worktree = join(tmpdir(), `template-${branch.replaceAll("/", "-")}`);
     if (existsSync(worktree)) rmSync(worktree, { recursive: true });
     run("git", ["-C", repo, "worktree", "add", "-q", "-b", branch, worktree, base]);

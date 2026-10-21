@@ -70,6 +70,9 @@ build (several minutes; run it in the background):
 cd $TPL && ./test.sh
 ```
 
+Its smoke test serves the build on port 3000; if another dev server holds that port, the smoke test hits the wrong app.
+Run it with a free port instead: `PORT=3999 ./test.sh`.
+
 If the change is behind a question, also render with that answer flipped and typecheck the result.
 
 ## 5. Commit and open the PR
