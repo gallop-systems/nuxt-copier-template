@@ -27,6 +27,10 @@ const pool = new pg.Pool({
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
   ssl: sslDisabled ? undefined : { rejectUnauthorized: false },
+  // Run every session in the app's time zone, so now(), date_trunc and
+  // timestamptz-to-date casts agree with what users see (otherwise they roll
+  // over to the next day at UTC midnight).
+  options: "-c timezone={{ time_zone }}",
 });
 
 const dialect = new PostgresDialect({ pool });
