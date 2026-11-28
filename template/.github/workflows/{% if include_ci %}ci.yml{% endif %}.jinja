@@ -28,24 +28,25 @@ jobs:
   # time, reintroduce a shard matrix then.
   test:
     runs-on: ubuntu-latest
-    # Run the job in a container so the postgres service is reachable by its
-    # label hostname (`postgres`) on a private per-job network — no host-port
-    # mapping needed.
-    container: node:24
     services:
       postgres:
-        image: postgres:18
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: {{ database_name }}-test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
         options: >-
           --health-cmd pg_isready
-          --health-interval 10s
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - run: corepack enable
       - name: Get yarn cache directory
         id: yarn-cache
@@ -62,10 +63,7 @@ jobs:
         # locally (intentionally not a CI job — see git history).
         run: yarn test:run
         env:
-          # `postgres` = the service label, resolvable on the per-job network.
-          # sslmode=disable: the service speaks no SSL and isn't on localhost, so
-          # opt out explicitly (see server/utils/db.ts).
-          NUXT_DATABASE_URL_TEST: postgres://postgres:postgres@postgres:5432/{{ database_name }}-test?sslmode=disable
+          NUXT_DATABASE_URL_TEST: postgres://postgres:postgres@localhost:5432/{{ database_name }}-test?sslmode=disable
           NODE_OPTIONS: --experimental-strip-types
 
   # Decides, without a `yarn install`, whether this PR can reach the gallop-ui
