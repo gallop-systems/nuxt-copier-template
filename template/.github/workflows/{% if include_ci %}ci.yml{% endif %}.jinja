@@ -20,14 +20,15 @@ permissions:
   checks: write
 
 jobs:
-  # Backend tests. No sharding: the `build` job is the gate's long pole (a few
-  # minutes), and the test suite finishes well under that, so splitting it across
-  # shards wouldn't move when CI goes green — it would only multiply the billed
-  # per-shard install/checkout minutes. Vitest parallelizes across worker threads
-  # within this one job. If the suite ever grows large enough to rival the build
-  # time, reintroduce a shard matrix then.
+  # Backend tests, sharded 2 ways across parallel runners. Each shard gets its
+  # own postgres:18 service container. On 2-vCPU GitHub runners Vitest defaults
+  # to 1 worker, so sharding cuts backend wall-clock in half on larger suites.
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     services:
       postgres:
         image: postgres:18
@@ -58,10 +59,9 @@ jobs:
           restore-keys: {% raw %}yarn-${{ runner.os }}-{% endraw %}
       - run: yarn install --immutable
       - name: Run backend tests
-        # Vitest parallelizes across worker threads within this one job. No
-        # --coverage on the critical path; run `yarn test:run --coverage`
+        # No --coverage on the critical path; run `yarn test:run --coverage`
         # locally (intentionally not a CI job — see git history).
-        run: yarn test:run
+        run: yarn test:run --shard={% raw %}${{ matrix.shard }}{% endraw %}/2 --passWithNoTests
         env:
           NUXT_DATABASE_URL_TEST: postgres://postgres:postgres@localhost:5432/{{ database_name }}-test?sslmode=disable
           NODE_OPTIONS: --experimental-strip-types
