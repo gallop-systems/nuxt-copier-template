@@ -323,7 +323,7 @@ switch (command) {
     break;
   case "test":
     if (!existsSync(layer)) break;
-    run("yarn", ["vitest", "run", "--root", PREFIX]);
+    run("yarn", ["vitest", "run", "--root", PREFIX, ...args]);
     break;
   case "check":
     check(args.includes("--staged") ? "staged" : args.includes("--pushed") ? "pushed" : "plain");
