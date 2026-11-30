@@ -21,7 +21,7 @@
 //                                      worktree on a new branch from the
 //                                      template's main; prints its path
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -48,14 +48,28 @@ function flag(name) {
   return i === -1 ? undefined : args[i + 1];
 }
 
-/** .copier-answers.yml: flat `key: value` lines, so no YAML parser is needed. */
+/**
+ * .copier-answers.yml: flat `key: value` pairs as copier's YAML dumper writes
+ * them, so a small reader does: indented continuation lines fold into the
+ * value, and quoted scalars are unescaped ('' in single quotes, \-escapes in
+ * double quotes).
+ */
 function answers() {
   const file = join(app, ".copier-answers.yml");
   if (!existsSync(file)) fail("No .copier-answers.yml here. Run this from the app's root.");
-  const out = {};
+  const raw = {};
+  let key;
   for (const line of readFileSync(file, "utf8").split("\n")) {
     const m = /^([\w]+):\s*(.*)$/.exec(line);
-    if (m) out[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
+    if (m) raw[(key = m[1])] = m[2].trim();
+    else if (key && /^\s+\S/.test(line)) raw[key] += ` ${line.trim()}`;
+    else key = undefined;
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (/^'.*'$/s.test(v)) out[k] = v.slice(1, -1).replaceAll("''", "'");
+    else if (/^".*"$/s.test(v)) out[k] = JSON.parse(v);
+    else out[k] = v;
   }
   return out;
 }
@@ -106,7 +120,8 @@ function conflicted() {
   return [...new Set([...r.stdout.split("\n").filter(Boolean), ...untracked])];
 }
 function rejects() {
-  return sh("git", ["ls-files", "--others", "--exclude-standard"], { cwd: app })
+  // Tracked too: a `git add -A` must not hide an unresolved .rej.
+  return sh("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: app })
     .split("\n")
     .filter((f) => f.endsWith(".rej"));
 }
@@ -211,14 +226,29 @@ switch (command) {
           .filter((f) => !f.startsWith(".git/") && f !== ".copier-answers.yml");
     let differs = 0;
     for (const f of files) {
-      const r = spawnSync("git", ["diff", "--no-index", "--", join(rendered, f), join(app, f)], {
-        encoding: "utf8",
-      });
-      if (r.status !== 0) {
+      // A file on one side only shows as wholly added or removed.
+      const [left, right] = [join(rendered, f), join(app, f)];
+      if (!existsSync(left) && !existsSync(right))
+        fail(`${f} is in neither ${rendered} nor ${app}.`);
+      const r = spawnSync(
+        "git",
+        [
+          "diff",
+          "--no-index",
+          "--",
+          existsSync(left) ? left : "/dev/null",
+          existsSync(right) ? right : "/dev/null",
+        ],
+        { encoding: "utf8" },
+      );
+      if (r.stderr) fail(r.stderr.trim());
+      if (r.stdout) {
         differs++;
         process.stdout.write(
           r.stdout
             .replaceAll(`a${rendered}/`, "template/")
+            .replaceAll(`b${rendered}/`, "template/")
+            .replaceAll(`a${app}/`, "app/")
             .replaceAll(`b${app}/`, "app/")
             .replaceAll(`${rendered}/`, "template/")
             .replaceAll(`${app}/`, "app/"),
@@ -252,8 +282,18 @@ switch (command) {
         ? "origin/main"
         : "main";
     const worktree = join(tmpdir(), `template-${branch.replaceAll("/", "-")}`);
-    if (existsSync(worktree)) rmSync(worktree, { recursive: true });
-    run("git", ["-C", repo, "worktree", "add", "-q", "-b", branch, worktree, base]);
+    // Never delete an existing worktree: it may hold uncommitted work.
+    if (existsSync(worktree))
+      fail(`${worktree} already exists. Work there, or remove it with git worktree remove.`);
+    const exists =
+      spawnSync("git", ["-C", repo, "rev-parse", "--verify", "-q", `refs/heads/${branch}`])
+        .status === 0;
+    run(
+      "git",
+      exists
+        ? ["-C", repo, "worktree", "add", "-q", worktree, branch]
+        : ["-C", repo, "worktree", "add", "-q", "-b", branch, worktree, base],
+    );
     console.log(worktree);
     break;
   }
