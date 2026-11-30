@@ -10,6 +10,10 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 
 const config = useRuntimeConfig();
 
+// The zone the UI shows times in (app.config.ts, gallopUi.timeZone), so SQL
+// day boundaries follow it when the app changes it.
+const timeZone = useAppConfig().gallopUi?.timeZone ?? "{{ time_zone }}";
+
 // Decide SSL by the connection target, not the app environment: a local
 // Postgres speaks no SSL, but a managed remote DB (e.g. DigitalOcean) requires
 // it even from local dev. `sslmode=disable` in the URL is an explicit opt-out —
@@ -29,8 +33,9 @@ const pool = new pg.Pool({
   ssl: sslDisabled ? undefined : { rejectUnauthorized: false },
   // Run every session in the app's time zone, so now(), date_trunc and
   // timestamptz-to-date casts agree with what users see (otherwise they roll
-  // over to the next day at UTC midnight).
-  options: "-c timezone={{ time_zone }}",
+  // over to the next day at UTC midnight). Setting `options` replaces
+  // PGOPTIONS, so keep any the environment sets.
+  options: [process.env.PGOPTIONS, `-c timezone=${timeZone}`].filter(Boolean).join(" "),
 });
 
 const dialect = new PostgresDialect({ pool });
