@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.2.0](https://github.com/gallop-systems/nuxt-copier-template/compare/v2.1.0...v2.2.0) (2026-11-30)
+
+
+### Features
+
+* **gallop-ui:** require ui:push for layer edits (pre-push check, CI warning) ([#144](https://github.com/gallop-systems/nuxt-copier-template/issues/144)) ([78e4a3a](https://github.com/gallop-systems/nuxt-copier-template/commit/78e4a3aa303abfe2705d2856eb1b52482065e6f8))
+* **template:** run CI checks in parallel and skip gallop-ui tests a PR can't reach ([#149](https://github.com/gallop-systems/nuxt-copier-template/issues/149)) ([861930f](https://github.com/gallop-systems/nuxt-copier-template/commit/861930fb0939d4550124bd8396cee905060be820))
+* **template:** run CI test job on host with postgres:18-alpine ([#150](https://github.com/gallop-systems/nuxt-copier-template/issues/150)) ([8f37c01](https://github.com/gallop-systems/nuxt-copier-template/commit/8f37c013ec709c92423697a0b91bc03868e103c1))
+* **template:** shard CI backend tests 2 ways ([#152](https://github.com/gallop-systems/nuxt-copier-template/issues/152)) ([52f725d](https://github.com/gallop-systems/nuxt-copier-template/commit/52f725d60917c3c7d68ba20f2fe296a629a4ed93))
+* **template:** shard CI frontend tests 2 ways and use glibc postgres:18 ([#151](https://github.com/gallop-systems/nuxt-copier-template/issues/151)) ([5c69956](https://github.com/gallop-systems/nuxt-copier-template/commit/5c69956d924e22359418e67b60da31f682f8bb6b))
+* **template:** shard CI ui-test 2 ways and forward vitest args in gallop-ui.mjs ([#153](https://github.com/gallop-systems/nuxt-copier-template/issues/153)) ([0847e0b](https://github.com/gallop-systems/nuxt-copier-template/commit/0847e0b87e8e926fe6e3b90b4202a1a1db15915b))
+
 ## [2.1.0](https://github.com/gallop-systems/nuxt-copier-template/compare/v2.0.0...v2.1.0) (2026-10-29)
 
 
