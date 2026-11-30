@@ -21,6 +21,7 @@
 //                                      worktree on a new branch from the
 //                                      template's main; prints its path
 import { execFileSync, spawnSync } from "node:child_process";
+import { parse } from "yaml";
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -48,30 +49,11 @@ function flag(name) {
   return i === -1 ? undefined : args[i + 1];
 }
 
-/**
- * .copier-answers.yml: flat `key: value` pairs as copier's YAML dumper writes
- * them, so a small reader does: indented continuation lines fold into the
- * value, and quoted scalars are unescaped ('' in single quotes, \-escapes in
- * double quotes).
- */
+/** The app's copier answers (.copier-answers.yml). */
 function answers() {
   const file = join(app, ".copier-answers.yml");
   if (!existsSync(file)) fail("No .copier-answers.yml here. Run this from the app's root.");
-  const raw = {};
-  let key;
-  for (const line of readFileSync(file, "utf8").split("\n")) {
-    const m = /^([\w]+):\s*(.*)$/.exec(line);
-    if (m) raw[(key = m[1])] = m[2].trim();
-    else if (key && /^\s+\S/.test(line)) raw[key] += ` ${line.trim()}`;
-    else key = undefined;
-  }
-  const out = {};
-  for (const [k, v] of Object.entries(raw)) {
-    if (/^'.*'$/s.test(v)) out[k] = v.slice(1, -1).replaceAll("''", "'");
-    else if (/^".*"$/s.test(v)) out[k] = JSON.parse(v);
-    else out[k] = v;
-  }
-  return out;
+  return parse(readFileSync(file, "utf8")) ?? {};
 }
 
 /** The template's releases (vX.Y.Z tags), oldest first. */
@@ -194,7 +176,7 @@ switch (command) {
     const out = mkdtempSync(join(tmpdir(), "template-render-"));
     const data = Object.entries(a)
       .filter(([k]) => !k.startsWith("_"))
-      .flatMap(([k, v]) => ["--data", `${k}=${v}`]);
+      .flatMap(([k, v]) => ["--data", `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`]);
     run(
       "uvx",
       [
