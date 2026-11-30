@@ -25,17 +25,33 @@ const sslDisabled =
   databaseUrl.includes("127.0.0.1") ||
   databaseUrl.includes("sslmode=disable");
 
+// pg lets `options` in the URL override the pool's, so move them out of the
+// URL and into the pool's options (below).
+function splitOptions(url: string) {
+  try {
+    const parsed = new URL(url);
+    const options = parsed.searchParams.get("options") ?? undefined;
+    parsed.searchParams.delete("options");
+    return { connectionString: options ? parsed.toString() : url, options };
+  } catch {
+    return { connectionString: url, options: undefined };
+  }
+}
+const connection = splitOptions(databaseUrl);
+
 const pool = new pg.Pool({
-  connectionString: config.databaseUrl,
+  connectionString: connection.connectionString,
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
   ssl: sslDisabled ? undefined : { rejectUnauthorized: false },
   // Run every session in the app's time zone, so now(), date_trunc and
   // timestamptz-to-date casts agree with what users see (otherwise they roll
-  // over to the next day at UTC midnight). Setting `options` replaces
-  // PGOPTIONS, so keep any the environment sets.
-  options: [process.env.PGOPTIONS, `-c timezone=${timeZone}`].filter(Boolean).join(" "),
+  // over to the next day at UTC midnight). Setting this replaces PGOPTIONS,
+  // so keep those and the URL's, and add the zone.
+  options: [process.env.PGOPTIONS, connection.options, `-c timezone=${timeZone}`]
+    .filter(Boolean)
+    .join(" "),
 });
 
 const dialect = new PostgresDialect({ pool });
