@@ -30,9 +30,10 @@ const sslDisabled =
 function splitOptions(url: string) {
   try {
     const parsed = new URL(url);
-    const options = parsed.searchParams.get("options") ?? undefined;
+    if (!parsed.searchParams.has("options")) return { connectionString: url, options: undefined };
+    const options = parsed.searchParams.get("options") || undefined;
     parsed.searchParams.delete("options");
-    return { connectionString: options ? parsed.toString() : url, options };
+    return { connectionString: parsed.toString(), options };
   } catch {
     return { connectionString: url, options: undefined };
   }
