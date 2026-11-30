@@ -166,6 +166,10 @@ jobs:
     needs: changes
     if: {% raw %}needs.changes.outputs.layer == 'true'{% endraw %}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -181,7 +185,7 @@ jobs:
           key: {% raw %}yarn-${{ runner.os }}-${{ hashFiles('yarn.lock') }}{% endraw %}
           restore-keys: {% raw %}yarn-${{ runner.os }}-{% endraw %}
       - run: yarn install --immutable
-      - run: yarn ui:test
+      - run: yarn ui:test --shard={% raw %}${{ matrix.shard }}{% endraw %}/2 --passWithNoTests
         env:
           NODE_OPTIONS: --experimental-strip-types
 
