@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.3.0](https://github.com/gallop-systems/nuxt-copier-template/compare/v2.2.0...v2.3.0) (2026-12-01)
+
+
+### Features
+
+* **template:** copier update leaves app-owned main.css and AppHeader.vue alone ([#125](https://github.com/gallop-systems/nuxt-copier-template/issues/125)) ([6df3e5b](https://github.com/gallop-systems/nuxt-copier-template/commit/6df3e5b576abdd49bedb19d6a792109ad3a69401))
+* **template:** gate CI backend and frontend test suites by changed paths ([#157](https://github.com/gallop-systems/nuxt-copier-template/issues/157)) ([c2b25da](https://github.com/gallop-systems/nuxt-copier-template/commit/c2b25da88ede6d7d94565557834db6478a10ac29))
+
+
+### Bug Fixes
+
+* **template:** allow the agent-skills and lefthook install scripts (GAL-1149) ([#91](https://github.com/gallop-systems/nuxt-copier-template/issues/91)) ([a3c7620](https://github.com/gallop-systems/nuxt-copier-template/commit/a3c76205aa1f34e619e55ffeb21b543c8315bb96))
+* **template:** every gallop-ui token, a working theme toggle, session secret, log out, sturdier test DB reset ([#143](https://github.com/gallop-systems/nuxt-copier-template/issues/143)) ([0a19c6a](https://github.com/gallop-systems/nuxt-copier-template/commit/0a19c6a82622eb311e6e610afbc5ece5c81a2bd7))
+
 ## [2.2.0](https://github.com/gallop-systems/nuxt-copier-template/compare/v2.1.0...v2.2.0) (2026-11-30)
 
 
