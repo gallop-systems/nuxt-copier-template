@@ -15,6 +15,11 @@ vi.stubGlobal("useRuntimeConfig", () => ({
   },
 }));
 
+// useAppConfig returns the app's own app.config.ts, as on the server.
+vi.stubGlobal("defineAppConfig", (config: unknown) => config);
+const { default: appConfig } = await import("../../app/app.config");
+vi.stubGlobal("useAppConfig", () => appConfig);
+
 // Import and run handler mocks (after useRuntimeConfig is stubbed)
 const { setupHandlerMocks } = await import("./index");
 setupHandlerMocks();

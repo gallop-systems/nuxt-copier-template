@@ -10,6 +10,10 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 
 const config = useRuntimeConfig();
 
+// The zone the UI shows times in (app.config.ts, gallopUi.timeZone), so SQL
+// day boundaries follow it when the app changes it.
+const timeZone = useAppConfig().gallopUi?.timeZone ?? "{{ time_zone }}";
+
 // Decide SSL by the connection target, not the app environment: a local
 // Postgres speaks no SSL, but a managed remote DB (e.g. DigitalOcean) requires
 // it even from local dev. `sslmode=disable` in the URL is an explicit opt-out —
@@ -21,12 +25,35 @@ const sslDisabled =
   databaseUrl.includes("127.0.0.1") ||
   databaseUrl.includes("sslmode=disable");
 
+// pg lets `options` in the URL override the pool's, so move them out of the
+// URL and into the pool's options (below).
+function splitOptions(url: string) {
+  try {
+    const parsed = new URL(url);
+    if (!parsed.searchParams.has("options")) return { connectionString: url, options: undefined };
+    // pg takes the last one when the URL repeats it.
+    const options = parsed.searchParams.getAll("options").at(-1) || undefined;
+    parsed.searchParams.delete("options");
+    return { connectionString: parsed.toString(), options };
+  } catch {
+    return { connectionString: url, options: undefined };
+  }
+}
+const connection = splitOptions(databaseUrl);
+
 const pool = new pg.Pool({
-  connectionString: config.databaseUrl,
+  connectionString: connection.connectionString,
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
   ssl: sslDisabled ? undefined : { rejectUnauthorized: false },
+  // Run every session in the app's time zone, so now(), date_trunc and
+  // timestamptz-to-date casts agree with what users see (otherwise they roll
+  // over to the next day at UTC midnight). Setting this replaces PGOPTIONS,
+  // so keep those and the URL's, and add the zone.
+  options: [process.env.PGOPTIONS, connection.options, `-c timezone=${timeZone}`]
+    .filter(Boolean)
+    .join(" "),
 });
 
 const dialect = new PostgresDialect({ pool });
