@@ -25,6 +25,7 @@
     "lint:fix": "oxlint --fix --ignore-pattern 'layers/gallop-ui/**'",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
+    "template": "node scripts/template.mjs",
     "ui:add": "node scripts/gallop-ui.mjs add",
     "ui:pull": "node scripts/gallop-ui.mjs pull",
     "ui:push": "node scripts/gallop-ui.mjs push",
@@ -77,7 +78,8 @@
     "@vitest/coverage-v8": "^4.0.17",
     "vitest": "^4.0.17",
     "typescript": "^6.0.0",
-    "vue-tsc": "^3.3.5"
+    "vue-tsc": "^3.3.5",
+    "yaml": "^2.8.0"
   },
   "dependenciesMeta": {
     "@gallopsystems/agent-skills": {
