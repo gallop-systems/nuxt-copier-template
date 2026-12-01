@@ -24,6 +24,8 @@ jobs:
   # own postgres:18 service container. On 2-vCPU GitHub runners Vitest defaults
   # to 1 worker, so sharding cuts backend wall-clock in half on larger suites.
   test:
+    needs: changes
+    if: {% raw %}needs.changes.outputs.backend == 'true'{% endraw %}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -66,15 +68,15 @@ jobs:
           NUXT_DATABASE_URL_TEST: postgres://postgres:postgres@localhost:5432/{{ database_name }}-test?sslmode=disable
           NODE_OPTIONS: --experimental-strip-types
 
-  # Decides, without a `yarn install`, whether this PR can reach the gallop-ui
-  # layer's own tests. The layer is a vendored release (a git subtree), so its
-  # suite only changes outcome when the layer itself or the dependencies it runs
-  # against change. That suite was the slowest step in every app's CI (3-5 min)
-  # and ran on every PR; now a PR that touches neither skips it. Pushes to `main`
-  # always run it.
+  # Decides, without a `yarn install`, which test suites this PR can affect.
+  # Uses strict skip allowlists for backend/frontend (unknown or shared files
+  # always run both) and only runs the vendored gallop-ui layer tests when the
+  # layer or its dependencies change. Pushes to `main` always run everything.
   changes:
     runs-on: ubuntu-latest
     outputs:
+      backend: {% raw %}${{ steps.diff.outputs.backend }}{% endraw %}
+      frontend: {% raw %}${{ steps.diff.outputs.frontend }}{% endraw %}
       layer: {% raw %}${{ steps.diff.outputs.layer }}{% endraw %}
     steps:
       - uses: actions/checkout@v4
@@ -83,22 +85,42 @@ jobs:
           EVENT: {% raw %}${{ github.event_name }}{% endraw %}
           BASE_SHA: {% raw %}${{ github.event.pull_request.base.sha }}{% endraw %}
         run: |
-          if [ "$EVENT" != "pull_request" ] || [ ! -d layers/gallop-ui ]; then
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
             [ -d layers/gallop-ui ] && echo "layer=true" >> "$GITHUB_OUTPUT" || echo "layer=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # HEAD is the PR's merge commit, so its tree diffed against the base
-          # tip is exactly what the PR changes. Any failure here runs the tests.
-          if git fetch -q --depth=1 origin "$BASE_SHA" && files=$(git diff --name-only --no-renames FETCH_HEAD HEAD); then
+          # tip is exactly what the PR changes. Any failure here runs all suites.
+          if git fetch -q --depth=1 origin "$BASE_SHA" && files=$(git diff --name-only --no-renames FETCH_HEAD HEAD) && [ -n "$files" ]; then
             echo "$files"
-            if echo "$files" | grep -qE '^(layers/gallop-ui/|scripts/gallop-ui\.mjs$|package\.json$|yarn\.lock$|\.yarnrc\.yml$|\.yarn/|nuxt\.config\.ts$|\.github/workflows/)'; then
+            # Strict allowlists: only skip a test suite when EVERY changed file
+            # is strictly isolated from it. Any unknown, shared, or config file
+            # (including server/utils, app/utils, app/composables, shared/,
+            # package.json, workflows, etc.) runs both suites.
+            if printf '%s\n' "$files" | grep -qvE '^(app/(components|pages|layouts|assets|middleware)/|app/app\.(vue|config\.ts)$|public/|docs/|skills/|[^/]+\.md$|\.prettierignore$|\.gitignore$|lefthook\.yml$|renovate\.json$|scripts/gallop-ui\.mjs$)'; then
+              echo "backend=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "backend=false" >> "$GITHUB_OUTPUT"
+              echo "All changed files are UI/docs/tooling-only: skipping backend tests."
+            fi
+            if printf '%s\n' "$files" | grep -qvE '^(server/(api|db|tasks|middleware|test-utils)/|docs/|skills/|[^/]+\.md$|\.prettierignore$|\.gitignore$|lefthook\.yml$|renovate\.json$|kysely\.config\.ts$)'; then
+              echo "frontend=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "frontend=false" >> "$GITHUB_OUTPUT"
+              echo "All changed files are backend/docs/tooling-only: skipping frontend tests."
+            fi
+            if [ -d layers/gallop-ui ] && printf '%s\n' "$files" | grep -qE '^(layers/gallop-ui/|scripts/gallop-ui\.mjs$|package\.json$|yarn\.lock$|\.yarnrc\.yml$|\.yarn/|nuxt\.config\.ts$|\.github/workflows/)'; then
               echo "layer=true" >> "$GITHUB_OUTPUT"
             else
               echo "layer=false" >> "$GITHUB_OUTPUT"
               echo "No change reaches layers/gallop-ui or its dependencies: skipping its tests."
             fi
           else
-            echo "layer=true" >> "$GITHUB_OUTPUT"
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            [ -d layers/gallop-ui ] && echo "layer=true" >> "$GITHUB_OUTPUT" || echo "layer=false" >> "$GITHUB_OUTPUT"
           fi
 
   # Lint, format, the gallop-ui guards and typecheck: everything that doesn't
@@ -136,6 +158,8 @@ jobs:
           NODE_OPTIONS: --experimental-strip-types --max-old-space-size=6144
 
   frontend:
+    needs: changes
+    if: {% raw %}needs.changes.outputs.frontend == 'true'{% endraw %}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -245,11 +269,11 @@ jobs:
           echo "✓ home route renders (no 5xx)"
 
   # Stable aggregate gate to require in branch protection; passes only if no
-  # gating job failed or was cancelled. `skipped` passes: ui-test skips by design
-  # when the PR can't reach the layer (and a job skipped because something it
-  # needs failed is already caught by that failure). Require THIS single context
-  # (not the individual jobs) so the required-checks list never has to change as
-  # jobs are added or renamed.
+  # gating job failed or was cancelled. `skipped` passes: test, frontend, and
+  # ui-test skip by design when the PR can't affect them (and a job skipped
+  # because something it needs failed is already caught by that failure). Require
+  # THIS single context (not the individual jobs) so the required-checks list
+  # never has to change as jobs are added or renamed.
   ci-success:
     name: ci-success
     if: always()
