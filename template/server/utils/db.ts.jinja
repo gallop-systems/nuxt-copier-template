@@ -31,7 +31,8 @@ function splitOptions(url: string) {
   try {
     const parsed = new URL(url);
     if (!parsed.searchParams.has("options")) return { connectionString: url, options: undefined };
-    const options = parsed.searchParams.get("options") || undefined;
+    // pg takes the last one when the URL repeats it.
+    const options = parsed.searchParams.getAll("options").at(-1) || undefined;
     parsed.searchParams.delete("options");
     return { connectionString: parsed.toString(), options };
   } catch {
