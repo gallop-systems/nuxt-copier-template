@@ -46,6 +46,11 @@
       "matchUpdateTypes": ["lockFileMaintenance"],
       "minimumReleaseAge": null,
       "automerge": true
+    },
+    {
+      "description": "Hold TypeScript on 6.x (GAL-1349). `nuxt typecheck` runs vue-tsc, which loads typescript/lib/tsc, and TypeScript 7 no longer exports that file, so typecheck crashes before it checks anything. Remove this rule once nuxt typecheck supports @vue/content-mapper, Vue's TypeScript 7 checker (nuxt/cli#1754, nuxt/nuxt#37787).",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
     }
   ]
 }
