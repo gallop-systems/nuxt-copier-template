@@ -193,7 +193,6 @@ a problem from scratch — the skills that matter here:
 - `nitro-testing` - the transaction-rollback test harness used in this repo
 - `git-github` - branch/PR workflow, debugging failed Actions runs
 - `doctl` - DigitalOcean deployments and logs
-- `copier-template` - applying template updates (see below)
 
 If `.claude/skills/` is missing, run `yarn install`. To pick up newer skills:
 `yarn up @gallopsystems/agent-skills`.
@@ -207,16 +206,9 @@ knot that no installed skill covers (or one contradicts), offer to upstream it:
 
 This project was scaffolded from [gallop-systems/nuxt-copier-template](https://github.com/gallop-systems/nuxt-copier-template). The version it's on is recorded in `.copier-answers.yml` (`_commit`) — never edit that file by hand.
 
-To apply an update, follow the `copier-template` skill (`applying-updates.md` has the full conflict-resolution procedure). The short version:
+Changes move both ways, each with a skill in `.claude/skills/` (committed, so they work in any worktree):
 
-```bash
-git checkout chore/template-update && git pull
-uvx copier update --trust --defaults
+- **`template-pull`**: take a template release into this app (`copier update`, conflicts resolved, checks run, a PR).
+- **`template-push`**: send a fix or pattern made here back to the template, generalised, as a PR on the template repo.
 
-# resolve conflict markers and *.rej files, then validate
-yarn install && yarn typecheck && yarn lint && yarn fmt:check && yarn test:run
-
-git add -A   # must include .copier-answers.yml
-git commit -m "chore: update to template vX.Y.Z"
-git push
-```
+Both use `yarn template` for the mechanical steps (`status`, `pull`, `check`, `render`, `diff`, `checkout`).

@@ -37,8 +37,11 @@ logs
 # Testing
 coverage
 
-# Claude Code skills — symlinked from @gallopsystems/agent-skills on install
-.claude/skills
+# Claude Code skills — symlinked from @gallopsystems/agent-skills on install.
+# The template's own skills are committed files.
+.claude/skills/*
+!.claude/skills/template-pull/
+!.claude/skills/template-push/
 .agents/skills
 .claude/commands
 
