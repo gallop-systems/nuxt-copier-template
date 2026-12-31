@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.1](https://github.com/gallop-systems/nuxt-copier-template/compare/v2.3.0...v2.3.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **template:** hold TypeScript below 7 in Renovate (GAL-1350) ([#160](https://github.com/gallop-systems/nuxt-copier-template/issues/160)) ([0df49d5](https://github.com/gallop-systems/nuxt-copier-template/commit/0df49d522c99da8b5bc65d02f7ca4dce2535d946))
+
 ## [2.3.0](https://github.com/gallop-systems/nuxt-copier-template/compare/v2.2.0...v2.3.0) (2026-12-01)
 
 
